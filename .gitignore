@@ -3,3 +3,4 @@
 build/
 /src/loggerloader.egg-info/*
 /tests/__pycache__/*
+.venv/
