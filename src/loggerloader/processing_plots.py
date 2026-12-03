@@ -4,6 +4,7 @@ import plotly.graph_objects as go
 import random
 from plotly.offline import iplot
 from plotly.subplots import make_subplots
+from typing import Optional, Sequence, Union
 
 import plotly.express as px
 
@@ -67,7 +68,6 @@ def scatterplot_by_data_status(old_data, new_data, field_name, title_text="", pl
         hovermode='x unified' # Good for time series data
     )
     return fig
-
 
 def manual_vs_transducer(manual_data, corrected_wl, siteid):
     '''plot manual measurements for dtwbelowcasing versus corrected_wl data
@@ -168,50 +168,77 @@ def processed_vs_manual(siteid, processed_data, manual_data, plot_field='waterel
     fig.show()
 
 def plotlystuff(
-    datasets, 
-    colnames, 
-    chrttypes=None, 
-    datatitles=None, 
-    chrttitle='', 
-    colors=None,
-    two_yaxes=False, 
-    axisdesig=None, 
-    axislabels=['Levels', 'Barometric Pressure'], 
-    opac=None, 
-    plot_height=350,
-    reverse_y=False
-):
-    '''
-    Plots one or more datasets on a shared set of axes with optional dual y-axes and axis reversal.
-    '''
+    datasets: Sequence[pd.DataFrame],
+    colnames: Sequence[str],
+    chrttypes: Optional[Sequence[str]] = None,
+    datatitles: Optional[Sequence[str]] = None,
+    chrttitle: str = "",
+    colors: Optional[Sequence[str]] = None,
+    two_yaxes: bool = False,
+    axisdesig: Optional[Sequence[str]] = None,
+    axislabels: Optional[Sequence[str]] = None,
+    opac: Optional[Sequence[float]] = None,
+    plot_height: int = 350,
+    reverse_y: Union[bool, Sequence[bool]] = False,
+) -> go.Figure:
+    """Plots one or more time-series datasets on shared or dual y-axes.
+
+    Args:
+        datasets: Sequence of DataFrames indexed by datetime.
+        colnames: Column name to plot from each corresponding DataFrame in `datasets`.
+        chrttypes: Plotly trace mode per dataset (e.g., ``'lines'``, ``'markers'``,
+            ``'lines+markers'``). Defaults to ``'lines'`` for all series.
+        datatitles: Legend labels for each trace. Defaults to `colnames`.
+        chrttitle: Main chart title displayed at the top of the figure.
+        colors: Hex or CSS color strings per trace. Uses a 5-color default palette
+            (and random hex colors beyond 5) when None.
+        two_yaxes: If True and multiple datasets are passed, plots the first dataset
+            on the primary left y-axis (``'y'``) and remaining datasets on the
+            secondary right y-axis (``'y2'``).
+        axisdesig: Explicit y-axis assignment per trace (``'y'``/``'y1'`` or ``'y2'``).
+            Overrides `two_yaxes` when provided.
+        axislabels: Two-element sequence ``[primary_label, secondary_label]`` for y-axis
+            titles. Defaults to ``['Levels', 'Barometric Pressure']``.
+        opac: Opacity values between 0.0 and 1.0 per trace. Defaults to ``0.8`` for all.
+        plot_height: Figure height in pixels. Defaults to 350.
+        reverse_y: Reverses y-axis orientation (useful for depth-to-water plots). Pass a
+            single bool to apply to both axes, or ``[rev_y1, rev_y2]`` to control each
+            axis independently.
+
+    Returns:
+        go.Figure: The rendered Plotly Figure object.
+    """
     num_datasets = len(datasets)
+
+    if axislabels is None:
+        axislabels = ["Levels", "Barometric Pressure"]
 
     # 1. Defaults for series attributes
     if chrttypes is None:
-        chrttypes = ['lines'] * num_datasets
+        chrttypes = ["lines"] * num_datasets
 
     if opac is None:
         opac = [0.8] * num_datasets
-        
+
     if datatitles is None:
-        datatitles = colnames
+        datatitles = list(colnames)
 
     # 2. Fix and auto-assign axisdesig
     if axisdesig is None:
         if two_yaxes and num_datasets > 1:
-            axisdesig = ['y'] + ['y2'] * (num_datasets - 1)
+            axisdesig = ["y"] + ["y2"] * (num_datasets - 1)
         else:
-            axisdesig = ['y'] * num_datasets
+            axisdesig = ["y"] * num_datasets
     else:
-        axisdesig = ['y' if a == 'y1' else a for a in axisdesig]
+        axisdesig = ["y" if a == "y1" else a for a in axisdesig]
 
     # 3. Default color assignment
     if colors is None:
-        default_palette = ['#228B22', '#FF1493', '#5acafa', '#663399', '#FF0000']
+        default_palette = ["#228B22", "#FF1493", "#5acafa", "#663399", "#FF0000"]
         if num_datasets <= len(default_palette):
             colors = default_palette[:num_datasets]
         else:
-            colors = [f'#{random.randint(0, 0xFFFFFF):06x}' for _ in range(num_datasets)]
+            colors = [f"#{random.randint(0, 0xFFFFFF):06x}" for _ in range(num_datasets)]
 
     # 4. Parse axis reversal inputs
     if isinstance(reverse_y, bool):
@@ -232,35 +259,33 @@ def plotlystuff(
             line=dict(color=colors[i]),
             mode=chrttypes[i],
             opacity=opac[i],
-            yaxis=axisdesig[i]
+            yaxis=axisdesig[i],
         )
         data.append(trace)
 
-    has_secondary = two_yaxes or any(a == 'y2' for a in axisdesig)
-
-    # 6. Primary layout configuration
-    # Increase right margin to 140px to ensure long y2 numbers and vertical titles fit comfortably
+    has_secondary = two_yaxes or any(a == "y2" for a in axisdesig)
     right_margin = 140 if has_secondary else 60
 
+    # 6. Primary layout configuration
     layout = go.Layout(
         title=chrttitle,
         xaxis=dict(
             rangeslider=dict(visible=True),
-            type='date',
-            tickformat='%Y-%m-%d %H:%M'
+            type="date",
+            tickformat="%Y-%m-%d %H:%M",
         ),
         yaxis=dict(
             title=dict(
                 text=axislabels[0] if len(axislabels) > 0 else None,
-                font=dict(color='#1f77b4'),
-                standoff=10
+                font=dict(color="#1f77b4"),
+                standoff=10,
             ),
-            tickfont=dict(color='#1f77b4'),
-            autorange='reversed' if rev_y1 else None,
-            automargin=True
+            tickfont=dict(color="#1f77b4"),
+            autorange="reversed" if rev_y1 else None,
+            automargin=True,
         ),
         height=plot_height,
-        margin=dict(t=50, b=50, l=60, r=right_margin)
+        margin=dict(t=50, b=50, l=60, r=right_margin),
     )
 
     # 7. Secondary layout configuration
@@ -268,15 +293,16 @@ def plotlystuff(
         layout.yaxis2 = dict(
             title=dict(
                 text=axislabels[1] if len(axislabels) > 1 else None,
-                font=dict(color='#ff7f0e'),
-                standoff=10  # Controls pixel distance between tick labels and axis title
+                font=dict(color="#ff7f0e"),
+                standoff=10,
             ),
-            tickfont=dict(color='#ff7f0e'),
-            overlaying='y',
-            side='right',
-            autorange='reversed' if rev_y2 else None,
-            automargin=True
+            tickfont=dict(color="#ff7f0e"),
+            overlaying="y",
+            side="right",
+            autorange="reversed" if rev_y2 else None,
+            automargin=True,
         )
 
     fig = go.Figure(data=data, layout=layout)
     fig.show()
+    return fig
