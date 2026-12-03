@@ -12,7 +12,6 @@ DEFAULT_SPIKE_THRESHOLDS = {
 # Module-level logger: handles everything automatically
 logger = logging.getLogger(__name__)
 
-
 def drop_duplicates_with_index(
     df: pd.DataFrame,
     subset: Optional[Iterable[str]] = ['Level', 'Temperature'],
