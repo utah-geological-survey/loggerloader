@@ -7,7 +7,6 @@ import logging
 from .data_organization import dataendclean
 
 logger = logging.getLogger(__name__)
-logger.addHandler(logging.NullHandler())
 
 def fcl(df, dtobj):
     """

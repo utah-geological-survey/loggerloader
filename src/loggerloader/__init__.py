@@ -14,6 +14,12 @@ try:
 except ImportError:
     pass
 
+import logging
+from loggerloader.utils import configure_logging
+logging.getLogger(__name__).addHandler(logging.NullHandler())
+
+__all__ = ["configure_logging"]
+
 __name__ = "loggerloader"
 
 __all__ = [

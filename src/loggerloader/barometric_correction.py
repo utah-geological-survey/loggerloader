@@ -3,7 +3,6 @@ import pandas as pd
 import logging
 
 logger = logging.getLogger(__name__)
-logger.addHandler(logging.NullHandler())
 
 from .data_organization import dataendclean
 
