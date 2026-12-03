@@ -9,6 +9,8 @@ import xml.etree.ElementTree as eletree
 from shutil import copyfile
 from xml.etree.ElementTree import ParseError
 
+from typing import Iterable, Union
+
 from bs4 import BeautifulSoup
 
 #
@@ -48,49 +50,48 @@ def copy_recent_files(copydir, recent_years):
             shutil.copy(filename, destination_file)  # Copy the file to the 'recent' directory
             print(f'Copied: {filename.name}')
 
-def compilefiles(searchdir, copydir, filecontains, filetype=".xle"):
-    """
-    Copies files matching specified criteria from a source directory to a target directory.
 
-    Parameters:
-    - searchdir (str or Path): The root directory to search for files.
-    - copydir (str or Path): The directory where matching files will be copied.
-    - filecontains (list): A list of substrings to match in file names.
-    - filetype (str, optional): A string of file extension to filter files (default: "xle").
-
-    Behavior:
-    - Recursively searches for files in the `searchdir` that contain any of the substrings in `filecontains`.
-    - Filters files by the specified extensions in `filetypes`.
-    - Prepends the file's last modified date (in YYYY-MM-DD format) to its name before copying.
-    - Ensures the target directory exists before copying files.
-    - Skips files if they already exist in the target directory.
-
-    Returns:
-    None
-    """
-    # Ensure searchdir and copydir are Path objects
+def compilefiles(
+    searchdir: Union[str, Path],
+    copydir: Union[str, Path],
+    filecontains: Union[str, Iterable[str]],
+    filetype: Union[str, Iterable[str]] = ".xle",
+) -> None:
+    """Copy files matching any substring in ``filecontains`` and any extension in ``filetype``."""
     if not isinstance(searchdir, Path):
         searchdir = Path(searchdir)
     if not isinstance(copydir, Path):
         copydir = Path(copydir)
 
-    if not isinstance(filecontains, list):
+    if isinstance(filecontains, str):
+        filecontains = [filecontains]
+    elif not isinstance(filecontains, list):
         filecontains = list(filecontains)
-    # filetypes = set(filetypes)  # Use a set for faster lookups
 
-    for name in filecontains:
-        for file in searchdir.rglob(f"*{name}*{filetype}", case_sensitive=False):
+    if isinstance(filetype, str):
+        filetypes = [filetype]
+    else:
+        filetypes = list(filetype)
 
-            # Find matching files
+    lower_names = [n.lower() for n in filecontains]
+    lower_exts = tuple(
+        ext.lower() if ext.startswith(".") else f".{ext.lower()}"
+        for ext in filetypes
+    )
+
+    if not copydir.exists():
+        print(f"Creating {copydir}")
+        copydir.mkdir(parents=True)
+
+    for file in searchdir.rglob("*"):
+        if not file.is_file():
+            continue
+
+        fname_lower = file.name.lower()
+        if fname_lower.endswith(lower_exts) and any(n in fname_lower for n in lower_names):
             dater = file.stat().st_mtime
             dater_str = datetime.datetime.fromtimestamp(dater).strftime("%Y-%m-%d")
             rightfile = f"{dater_str}_{file.name}"
-
-            # Ensure the copy directory exists
-            if not copydir.exists():
-                print(f"Creating {copydir}")
-                copydir.mkdir(parents=True)
-
             target_path = copydir / rightfile
 
             if not target_path.is_file():
@@ -101,7 +102,6 @@ def compilefiles(searchdir, copydir, filecontains, filetype=".xle"):
                     print(f"Error copying {file} to {target_path}: {e}")
 
     print("Copy Complete!")
-    return
 
 def check_file_completeness(searchdir, well_dict):
     """
